@@ -1115,11 +1115,14 @@ export function draw(view, vs, fx, myId, moveMark, now, bubbles = []) {
         * (rel && rel.chainball ? ELEMENTS.chainball.fx.projRadiusMult : 1);
       const owner = players.find(p => p && p.id === pr.owner);
       const tint = (owner && owner.color) || '#cfe8ff';
-      const full = SPELLS.ricochet.life[SPELLS.ricochet.life.length - 1];
-      const frac = pr.life == null ? 1 : Math.max(0.15, Math.min(1, pr.life / full));
+      // v21.6.3: v14 swapped the spec's life CLOCK for a maxBounces BUDGET and
+      // this line kept reading spec.life — undefined.length killed every frame
+      // the moment a ricochet flew (Ju's Q crash). Dim by bounces spent now.
+      const max2 = SPELLS.ricochet.maxBounces[Math.min(pr.level || 1, 3) - 1];
+      const frac = Math.max(0.15, Math.min(1, 1 - (pr.bounces || 0) / Math.max(1, max2)));
       const ang = Math.atan2(fin(pr.vy) ? pr.vy : 0, fin(pr.vx) ? pr.vx : 0);
       ctx.save();
-      ctx.globalAlpha = pr.life == null ? 1 : 0.5 + 0.5 * frac;
+      ctx.globalAlpha = 0.5 + 0.5 * frac;   // full until the first bounce spends budget
       ctx.strokeStyle = tint; ctx.lineWidth = r * 1.1; ctx.lineCap = 'round';
       ctx.globalAlpha *= 0.4;
       ctx.beginPath();

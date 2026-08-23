@@ -4213,6 +4213,9 @@ export function snapshot(state, viewerId = null) {
       // ricochet: seconds left once its clock is armed, so the client can show
       // the ball fading out instead of vanishing without warning (issue #3)
       ...(p.life != null ? { life: round2(p.life) } : {}),
+      // ...and since v14 the clock is a BOUNCE BUDGET: the client dims the
+      // ball by bounces spent (v21.6.3, the Q-crash fix)
+      ...(p.type === 'ricochet' && p.bounces ? { bounces: p.bounces } : {}),
       // genki flies with the size and stage its charge earned (issue #12)
       ...(p.type === 'genki' ? { radius: round2(p.radius), stage: p.stage || 0 } : {}),
     })),
