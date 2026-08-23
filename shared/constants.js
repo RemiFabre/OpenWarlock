@@ -337,7 +337,7 @@ export const SPELLS = {
     dmgPerSec: 3, calibT: 2.5, dmgCap: [30, 60, 90],
     smashR: 0.8 * 1.65, unstoppableAfter: 5,
     desc: 'Charge one omega ball.',
-    long: 'Press to charge a ball above your head, press again to fire it: it gains 3 damage per second up to the level cap (30/60/90) and keeps growing until then; at Terra-3 size it smashes pillars and flies on, and 5 seconds later nothing reflects it. You move and cast freely while it charges, but a direct hit ends the charge AND adds the stored damage to that hit (lava, burns and sickness never do).',
+    long: 'Press to charge a ball above your head, press again to fire it: it gains 3 damage per second up to the level cap (30/60/90) and keeps growing until then; at Terra-3 size it smashes pillars and flies on, and 5 seconds later nothing reflects it and it plows through every body in its path. You move and cast freely while it charges, but a direct hit ends the charge AND adds the stored damage to that hit (lava, burns and sickness never do).',
   },
   meteor: {
     // Round 21.1: 14 was off the tier ladder; expensive tier is 12.

@@ -8293,6 +8293,32 @@ describe('Genki (issue #12)', () => {
     expect(s3.players.p1.hp).toBeLessThan(s3.players.p1.maxHp);
   });
 
+  it('stage 2 PIERCES: one full hit on each body in the lane, below it pops on the first', () => {
+    // 2026-08-24 (Remi): the unstoppable ball must not disappear on its first
+    // victim. Three players in a line; the stage-2 ball hits both and flies on.
+    const line3 = (chargeT) => {
+      const state = freshBattle(3);
+      state.pillars = [];
+      const a = state.players.p0;
+      for (const [i, pl] of Object.values(state.players).entries()) {
+        pl.vx = 0; pl.vy = 0; pl.moveTarget = null; pl.cooldowns = {};
+        pl.x = i * 14; pl.y = 0;         // p0 shooter, p1 at 14, p2 at 28
+      }
+      a.spells.genki = 1;
+      castSpell(state, 'p0', 'genki', 30, 0);
+      state.players.p0.genki.t = chargeT;
+      castSpell(state, 'p0', 'genki', 30, 0);   // release
+      run(state, 1.2);
+      return state;
+    };
+    const s2 = line3(stage2T + 0.2);
+    expect(s2.players.p1.hp).toBeLessThan(s2.players.p1.maxHp);   // first victim hit...
+    expect(s2.players.p2.hp).toBeLessThan(s2.players.p2.maxHp);   // ...and the one behind
+    const s1 = line3(stage1T + 0.2);              // below stage 2: first body pops it
+    expect(s1.players.p1.hp).toBeLessThan(s1.players.p1.maxHp);
+    expect(s1.players.p2.hp).toBe(s1.players.p2.maxHp);
+  });
+
   it('death and round start clear the charge', () => {
     const state = arena2();
     castSpell(state, 'p0', 'genki', 20, 0);

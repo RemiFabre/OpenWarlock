@@ -2721,7 +2721,9 @@ function releaseGenki(state, pl, tx, ty) {
     id: state.nextId++, type: 'genki', owner: pl.id, level: pl.genki.level,
     x: pl.x + dx * pl.radius * 0.5, y: pl.y + dy * pl.radius * 0.5,
     vx: dx * spec.speed, vy: dy * spec.speed,
-    traveled: 0, hit: {}, pierce: false, pierced: 0,
+    // stage 2 "unstoppable" PIERCES (Remi, 2026-08-24): one full hit on each
+    // body in its path, never popping on the first; below that, first body pops it.
+    traveled: 0, hit: {}, pierce: stage >= 2, pierced: 0,
     radius: r, dmg, kb: spec.kbBase + spec.dmgPerSec * tEff,
     stage,
   });
