@@ -542,8 +542,52 @@ function interpolated(now) {
 // ---- input ---------------------------------------------------------------------
 
 function toWorld(px, py) {
-  return { x: (px - view.cx) / view.scale, y: (py - view.cy) / view.scale };
+  // issue #15 v2: the view owns the projection now (tilted, panned, zoomed)
+  return { x: view.wx(px), y: view.wy(py) };
 }
+
+// ---- free camera (issue #15 v2, WC3 style) ----
+// Mouse at the screen edge or arrow keys glide the camera; the wheel zooms;
+// Space (when no spell owns it) snaps back to following your warlock.
+canvas.addEventListener('wheel', (e) => {
+  e.preventDefault();
+  view.setZoom(view.zoom * (e.deltaY < 0 ? 1.1 : 0.9));
+}, { passive: false });
+window.addEventListener('keydown', (e) => {
+  if (document.activeElement && document.activeElement.tagName === 'INPUT') return;
+  const stepW = 6 / view.tilt;
+  if (e.key === 'ArrowLeft') { view.follow = false; view.camX -= 6; }
+  else if (e.key === 'ArrowRight') { view.follow = false; view.camX += 6; }
+  else if (e.key === 'ArrowUp') { view.follow = false; view.camY -= stepW / 2; }
+  else if (e.key === 'ArrowDown') { view.follow = false; view.camY += stepW / 2; }
+  else if (e.key === ' ' && !spellForKey(' ')) { view.follow = true; }
+  else return;
+  e.preventDefault();
+});
+// edge scroll, run once per frame from frame(); the camera never leaves the
+// world (clamped to a box around the un-shrunk arena)
+function cameraTick() {
+  const EDGE = 18, SPEED = 0.9;
+  // scroll only for a REAL pointer inside the window: an untouched mouse sits
+  // at (0, 0), which reads as "in the corner" and sends the camera drifting
+  if (!mouse.seen || mouse.out) { clampCamera(); return; }
+  let dx = 0, dy = 0;
+  if (mouse.x <= EDGE) dx = -1; else if (mouse.x >= view.w - EDGE) dx = 1;
+  if (mouse.y <= EDGE) dy = -1; else if (mouse.y >= view.h - EDGE) dy = 1;
+  if (dx || dy) {
+    view.follow = false;
+    view.camX += dx * SPEED;
+    view.camY += dy * SPEED / view.tilt;
+  }
+  clampCamera();
+}
+function clampCamera() {
+  const lim = (view.arenaR || 56) * 1.5;
+  view.camX = Math.max(-lim, Math.min(lim, view.camX));
+  view.camY = Math.max(-lim, Math.min(lim, view.camY));
+}
+document.addEventListener('mouseleave', () => { mouse.out = true; });
+document.addEventListener('mouseenter', () => { mouse.out = false; });
 
 // Round 21.7 (Remi): right-click is a GAME button, so the browser menu is off
 // on the whole page; it used to pop over every overlay and background (lobby,
@@ -564,6 +608,7 @@ canvas.addEventListener('mousedown', (e) => {
 let lastDrag = 0;
 canvas.addEventListener('mousemove', (e) => {
   mouse.x = e.clientX; mouse.y = e.clientY;
+  mouse.seen = true;   // issue #15 v2: edge-scroll only after a real move
   if ((e.buttons & 2) && performance.now() - lastDrag > 90) {
     lastDrag = performance.now();
     const w = toWorld(e.clientX, e.clientY);
@@ -1547,6 +1592,7 @@ function updateUi(s) {
 function frame(now) {
   window.__hb = (window.__hb || 0) + 1; // heartbeat, used by tests
   try {
+    cameraTick();   // issue #15 v2: WC3 edge-scroll camera
     const vs = interpolated(now);
     const prevPlayers = chatterPlayers;
     chatterPlayers = (vs && Array.isArray(vs.players)) ? vs.players : [];

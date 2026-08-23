@@ -32,12 +32,21 @@ export function makeView(canvas) {
     back, bctx: back.getContext('2d'),
     w: 0, h: 0, scale: 1, cx: 0, cy: 0,
     arenaR: ARENA.START_RADIUS,   // this game's un-shrunk arena (round 21.2)
-    // the camera frames the WHOLE arena, whatever size this game rolled
+    // Warlock Classic camera (issue #15 v2): a WC3-style TILTED view with a
+    // free camera. `zoom` folds into `scale` so every size in the renderer
+    // tracks it for free; `tilt` squashes ground Y so the world reads as a
+    // plane seen at an angle; (camX, camY) is the world point looked at.
+    zoom: 1.9, tilt: 0.56, camX: 0, camY: 0, follow: true, fitScale: 1,
     fitArena(R) {
       const r = Number.isFinite(+R) && +R > 0 ? +R : ARENA.START_RADIUS;
       if (r === this.arenaR) return;
       this.arenaR = r;
-      this.scale = Math.min(this.w, this.h) / (2 * (r + 9));
+      this.fitScale = Math.min(this.w, this.h) / (2 * (r + 9));
+      this.scale = this.fitScale * this.zoom;
+    },
+    setZoom(z) {
+      this.zoom = Math.min(3.2, Math.max(1.0, +z || 1));
+      this.scale = this.fitScale * this.zoom;
     },
     resize() {
       const dpr = Math.min(1.5, window.devicePixelRatio || 1);
@@ -46,7 +55,8 @@ export function makeView(canvas) {
       canvas.style.width = this.w + 'px'; canvas.style.height = this.h + 'px';
       this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       this.cx = this.w / 2; this.cy = this.h / 2;
-      this.scale = Math.min(this.w, this.h) / (2 * (this.arenaR + 9));
+      this.fitScale = Math.min(this.w, this.h) / (2 * (this.arenaR + 9));
+      this.scale = this.fitScale * this.zoom;
       // backdrop renders at ~1/3 resolution and is stretched up; the image,
       // wash and lava-blob gradients are by far the most expensive paints
       // the back layer only carries the lava-blob gradients now (the level
@@ -54,8 +64,11 @@ export function makeView(canvas) {
       back.width = Math.max(160, Math.round(this.w / 3));
       back.height = Math.max(100, Math.round(this.h / 3));
     },
-    sx(x) { return this.cx + x * this.scale; },
-    sy(y) { return this.cy + y * this.scale; },
+    sx(x) { return this.cx + (x - this.camX) * this.scale; },
+    sy(y) { return this.cy + (y - this.camY) * this.scale * this.tilt; },
+    // screen -> world, for picking (walk targets, aim); the tilt un-squashes
+    wx(px) { return (px - this.cx) / this.scale + this.camX; },
+    wy(py) { return (py - this.cy) / (this.scale * this.tilt) + this.camY; },
   };
 }
 
@@ -259,58 +272,99 @@ export function draw(view, vs, fx, myId, moveMark, now, bubbles = []) {
   // my team number, for the ally ring on the bodies below (round 21.3)
   const myTeam = vs.me && vs.me.team != null ? vs.me.team : null;
 
+  // --- camera (issue #15 v2): follow my warlock unless the player took the
+  // camera; the smooth chase is what makes the tilt read as a real 3D view ---
+  if (view.follow && vs.me && fin(vs.me.x) && fin(vs.me.y)) {
+    view.camX += (vs.me.x - view.camX) * 0.10;
+    view.camY += (vs.me.y - view.camY) * 0.10;
+  }
+  const ax = view.sx(0), ay = view.sy(0);   // the ARENA center on screen
+
   // --- platform ---
-  // ghost of the original arena size
+  // ghost of the original arena size (a ground ellipse under the tilt)
   ctx.strokeStyle = 'rgba(255, 140, 60, 0.10)';
   ctx.lineWidth = 1;
-  ctx.beginPath(); ctx.arc(view.cx, view.cy, R0 * scale, 0, Math.PI * 2); ctx.stroke();
+  ctx.beginPath(); ctx.ellipse(ax, ay, R0 * scale, R0 * scale * view.tilt, 0, 0, Math.PI * 2); ctx.stroke();
 
-  // molten rim
-  const rim = ctx.createRadialGradient(view.cx, view.cy, R * 0.92, view.cx, view.cy, R * 1.10);
+  // molten rim, squashed onto the ground plane
+  ctx.save();
+  ctx.translate(ax, ay); ctx.scale(1, view.tilt);
+  const rim = ctx.createRadialGradient(0, 0, R * 0.92, 0, 0, R * 1.10);
   rim.addColorStop(0, 'rgba(255, 93, 31, 0)');
   rim.addColorStop(0.55, 'rgba(255, 120, 40, 0.55)');
   rim.addColorStop(1, 'rgba(255, 93, 31, 0)');
   ctx.fillStyle = rim;
-  ctx.beginPath(); ctx.arc(view.cx, view.cy, R * 1.12, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.arc(0, 0, R * 1.12, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
 
-  // Warlock 1.02 tile field (issue #15, Ju): the original's platform is a
-  // dallage of square stone tiles with a JAGGED coastline: a tile exists iff
-  // its CENTER is inside the ring, and the shrink floods it TILE BY TILE.
-  // The full field is drawn once to a cache; per frame only the flooded
-  // tiles are cleared (the lava painted below shows through) and the ones
-  // the ring just passed play a short sink animation.
+  // Warlock 1.02 tile field (issue #15, v2 in WORLD space so the free camera
+  // just transforms it): a dallage of square stone tiles, jagged coastline, a
+  // tile exists iff its CENTER is inside the ring. The field lives on a cache
+  // in world pixels; flooding is MONOTONIC within a round, so a flooded tile
+  // is erased from the cache once, permanently (a ring reset rebuilds it).
   {
     const Rw = fin(vs.arenaRadius) ? vs.arenaRadius : ARENA.START_RADIUS;
-    const key = `${R0}|${scale}|${w}x${h}|${view.cx}|${view.cy}`;
-    if (!TILE_CACHE || TILE_CACHE.key !== key) TILE_CACHE = makeTileField(view, R0, key);
-    const sc = TILE_CACHE.scratch.getContext('2d');
-    sc.clearRect(0, 0, w, h);
-    sc.drawImage(TILE_CACHE.canvas, 0, 0);
-    const band = 2.4;                    // crumbling-coast width, world units
-    const n = Math.ceil(R0 / TILE_SIZE);
+    if (!TILE_CACHE || TILE_CACHE.R0 !== R0) TILE_CACHE = makeTileField(R0);
+    if (Rw > TILE_CACHE.minR + 0.5) TILE_CACHE = makeTileField(R0);   // ring reset
+    const C = TILE_CACHE, n = Math.ceil(R0 / TILE_SIZE);
+    if (Rw < C.minR) {
+      const g = C.canvas.getContext('2d');
+      for (let gy = -n; gy <= n; gy++) {
+        for (let gx = -n; gx <= n; gx++) {
+          const dist = Math.hypot(gx * TILE_SIZE, gy * TILE_SIZE);
+          if (dist >= Rw && dist < C.minR && dist <= R0) {
+            g.clearRect((gx * TILE_SIZE - TILE_SIZE / 2 + C.half) * C.ppu - 0.5,
+              (gy * TILE_SIZE - TILE_SIZE / 2 + C.half) * C.ppu - 0.5,
+              TILE_SIZE * C.ppu + 1, TILE_SIZE * C.ppu + 1);
+          }
+        }
+      }
+      C.minR = Rw;
+    }
+    // the field, the crumbling coast, then the 3D south faces
+    ctx.save();
+    ctx.translate(view.cx, view.cy);
+    ctx.scale(scale, scale * view.tilt);
+    ctx.translate(-view.camX, -view.camY);
+    ctx.drawImage(C.canvas, -C.half, -C.half, C.half * 2, C.half * 2);
+    const band = 2.4;                     // crumbling-coast width, world units
     for (let gy = -n; gy <= n; gy++) {
       for (let gx = -n; gx <= n; gx++) {
         const cxw = gx * TILE_SIZE, cyw = gy * TILE_SIZE;
         const dist = Math.hypot(cxw, cyw);
-        if (dist <= Rw || dist > R0) continue;    // still stone, or never was
-        const sx2 = view.sx(cxw - TILE_SIZE / 2), sy2 = view.sy(cyw - TILE_SIZE / 2);
-        const ts2 = TILE_SIZE * scale;
-        sc.clearRect(sx2 - 0.5, sy2 - 0.5, ts2 + 1, ts2 + 1);
-        const k = (dist - Rw) / band;             // 0 = just flooded, 1 = gone
-        if (k < 1) {
-          const shrink = 1 - 0.45 * k, drop = k * 6;
-          const off = (ts2 - ts2 * shrink) / 2;
-          sc.globalAlpha = 1 - k;
-          sc.fillStyle = '#241d18';
-          sc.fillRect(sx2 + off, sy2 + off + drop, ts2 * shrink, ts2 * shrink);
-          sc.strokeStyle = `rgba(255, 130, 40, ${0.5 * (1 - k)})`;
-          sc.lineWidth = 1.5;
-          sc.strokeRect(sx2 + off, sy2 + off + drop, ts2 * shrink, ts2 * shrink);
-          sc.globalAlpha = 1;
-        }
+        const k = (dist - Rw) / band;     // 0 = just flooded, 1 = gone
+        if (k <= 0 || k >= 1 || dist > R0) continue;
+        const shrink = 1 - 0.45 * k, s2 = TILE_SIZE * shrink;
+        ctx.globalAlpha = 1 - k;
+        ctx.fillStyle = '#241d18';
+        ctx.fillRect(cxw - s2 / 2, cyw - s2 / 2 + k * 1.4, s2, s2);
+        ctx.fillStyle = `rgba(255, 130, 40, ${0.5 * (1 - k)})`;
+        ctx.fillRect(cxw - s2 / 2, cyw + s2 / 2 + k * 1.4 - 0.3, s2, 0.3);
+        ctx.globalAlpha = 1;
       }
     }
-    ctx.drawImage(TILE_CACHE.scratch, 0, 0);
+    ctx.restore();
+    // 3D depth (v2): tiles on the SOUTH coast show their vertical front face
+    // hanging over the lava — the WC3 cliff edge. Screen space, un-squashed,
+    // because walls stand upright in a tilted view.
+    const wallH = 1.9 * scale;
+    for (let gy = -n; gy <= n; gy++) {
+      for (let gx = -n; gx <= n; gx++) {
+        const cxw = gx * TILE_SIZE, cyw = gy * TILE_SIZE;
+        const dist = Math.hypot(cxw, cyw);
+        if (dist > Rw || dist > R0) continue;                       // not stone
+        const south = Math.hypot(cxw, cyw + TILE_SIZE);
+        if (south <= Rw && south <= R0) continue;                   // has a neighbor
+        const fx2 = view.sx(cxw - TILE_SIZE / 2), fy2 = view.sy(cyw + TILE_SIZE / 2);
+        const fw = TILE_SIZE * scale;
+        const fg = ctx.createLinearGradient(0, fy2, 0, fy2 + wallH);
+        fg.addColorStop(0, '#241c16');
+        fg.addColorStop(0.75, '#171008');
+        fg.addColorStop(1, 'rgba(255, 110, 30, 0.55)');   // lava light licks the base
+        ctx.fillStyle = fg;
+        ctx.fillRect(fx2, fy2 - 0.5, fw + 0.5, wallH);
+      }
+    }
   }
 
   // Broken ground (24.1): meteor craters are open lava. Radius-TRUE (the burn
@@ -1154,15 +1208,16 @@ export function draw(view, vs, fx, myId, moveMark, now, bubbles = []) {
   drawBanners(view, vs, players, myId);
 }
 
-// Warlock 1.02 tile field cache (issue #15). Rebuilt only when the arena
-// size, the zoom or the window changes; per-frame work is one blit plus the
-// flooded-tile clears in draw().
+// Warlock 1.02 tile field cache (issue #15 v2): WORLD-space pixels, so the
+// free camera just blits it through one transform. Flooded tiles are erased
+// permanently in draw() (flooding is monotonic within a round).
 const TILE_SIZE = 3.2;   // world units per tile
 let TILE_CACHE = null;
-function makeTileField(view, R0, key) {
-  const { w, h, scale } = view;
-  const canvas = document.createElement('canvas'); canvas.width = w; canvas.height = h;
-  const scratch = document.createElement('canvas'); scratch.width = w; scratch.height = h;
+function makeTileField(R0) {
+  const ppu = 10;                        // cache resolution, pixels per unit
+  const half = R0 + 2;                   // world half-extent of the cache
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = Math.ceil(half * 2 * ppu);
   const g = canvas.getContext('2d');
   const n = Math.ceil(R0 / TILE_SIZE);
   const FACES = ['#3a322c', '#342c26', '#2f2823', '#3d342d'];
@@ -1172,20 +1227,20 @@ function makeTileField(view, R0, key) {
       const dist = Math.hypot(cxw, cyw);
       if (dist > R0) continue;
       const hsh = Math.abs(Math.sin(gx * 127.1 + gy * 311.7));
-      const x = view.sx(cxw - TILE_SIZE / 2), y = view.sy(cyw - TILE_SIZE / 2);
-      const s = TILE_SIZE * scale;
+      const x = (cxw - TILE_SIZE / 2 + half) * ppu, y = (cyw - TILE_SIZE / 2 + half) * ppu;
+      const s = TILE_SIZE * ppu;
       g.fillStyle = '#0f0b08';                        // mortar between tiles
       g.fillRect(x, y, s + 0.5, s + 0.5);
       g.fillStyle = FACES[(hsh * FACES.length) | 0];
       g.globalAlpha = 1 - 0.25 * Math.min(1, dist / R0);   // darker at the coast
-      g.fillRect(x + 1, y + 1, s - 2, s - 2);
+      g.fillRect(x + 2, y + 2, s - 4, s - 4);
       g.globalAlpha = 1;
       g.fillStyle = 'rgba(255,255,255,0.05)';         // bevel: lit top edge
-      g.fillRect(x + 1, y + 1, s - 2, 1.5);
+      g.fillRect(x + 2, y + 2, s - 4, 3);
       g.fillStyle = 'rgba(0,0,0,0.28)';               // bevel: shaded bottom
-      g.fillRect(x + 1, y + s - 2.5, s - 2, 1.5);
+      g.fillRect(x + 2, y + s - 5, s - 4, 3);
       if (hsh > 0.82) {                               // the occasional crack
-        g.strokeStyle = 'rgba(0,0,0,0.25)'; g.lineWidth = 1;
+        g.strokeStyle = 'rgba(0,0,0,0.25)'; g.lineWidth = 2;
         g.beginPath();
         g.moveTo(x + s * 0.2, y + s * (0.3 + hsh % 0.4));
         g.lineTo(x + s * 0.8, y + s * (0.6 - hsh % 0.3));
@@ -1193,7 +1248,7 @@ function makeTileField(view, R0, key) {
       }
     }
   }
-  return { canvas, scratch, key };
+  return { canvas, ppu, half, R0, minR: Infinity };
 }
 
 // The low-res layer: only the drifting lava-blob gradients (by far the most
