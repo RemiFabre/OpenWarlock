@@ -567,13 +567,16 @@ export function draw(view, vs, fx, myId, moveMark, now, bubbles = []) {
       const el = pr.elements || null;
       const terraMult = el && el.terra
         ? ELEMENTS.terra.fx.projRadiusMult[Math.min(el.terra, 3) - 1] : 1;
-      const r = SPELLS.fireball.radius * terraMult * scale;
+      // 24.15: a charged ball ships its TRUE grown radius (`pr.radius`); the
+      // recon below only covers hosts older than the wire field
+      const r = (fin(+pr.radius) ? +pr.radius : SPELLS.fireball.radius * terraMult) * scale;
       const ang = Math.atan2(fin(pr.vy) ? pr.vy : 0, fin(pr.vx) ? pr.vx : 0);
       // base tint: the strongest rider element, unless an event takes it over
       let core = '#ffab40', coreLv = 0;
       if (el) for (const k in el) if (ELEM_CORE[k] && el[k] > coreLv) { coreLv = el[k]; core = ELEM_CORE[k]; }
       // base ball: trail + core glow, both tinted (anger's red core comes from
-      // ELEM_CORE; the earned bank never inflates the ball's apparent size)
+      // ELEM_CORE; the bank never inflates size, only the HELD charge does,
+      // via the true pr.radius, and the corona below marks it as charged)
       const tail = 4;
       const g = ctx.createLinearGradient(x - Math.cos(ang) * r * tail, y - Math.sin(ang) * r * tail, x, y);
       g.addColorStop(0, 'rgba(255, 120, 30, 0)');
@@ -592,6 +595,24 @@ export function draw(view, vs, fx, myId, moveMark, now, bubbles = []) {
       if (el) for (const k in el) {
         const accent = ACCENTS[k];
         if (accent && el[k] > 0) accent(ctx, x, y, r, el[k], ang, t);
+      }
+      // 24.15: a RELEASED anger charge reads as the special thing it is: a
+      // pulsing gold corona plus a hard ring exactly at the hitbox edge, both
+      // scaling with the charge fraction (`pr.ac` 0..1). Decoration sits
+      // OUTSIDE the true radius; the hitbox is never overdrawn as smaller.
+      if (+pr.ac > 0) {
+        const a = Math.min(1, +pr.ac);
+        const pulse = 0.7 + 0.3 * Math.sin(t * 16);
+        const cr = r * (2.4 + 1.6 * a);
+        const cg = ctx.createRadialGradient(x, y, r * 0.3, x, y, cr);
+        cg.addColorStop(0, `rgba(255, 244, 200, ${0.55 * a * pulse})`);
+        cg.addColorStop(0.5, `rgba(255, 196, 64, ${0.4 * a * pulse})`);
+        cg.addColorStop(1, 'rgba(255, 120, 20, 0)');
+        ctx.fillStyle = cg;
+        ctx.beginPath(); ctx.arc(x, y, cr, 0, TAU); ctx.fill();
+        ctx.strokeStyle = `rgba(255, 215, 90, ${0.55 + 0.45 * a})`;
+        ctx.lineWidth = 1.5 + 2.5 * a;
+        ctx.beginPath(); ctx.arc(x, y, r + ctx.lineWidth * 0.5, 0, TAU); ctx.stroke();
       }
     } else if (pr.type === 'genki') {
       // issue #12: the omega ball; radius-TRUE (its hitbox IS the show),

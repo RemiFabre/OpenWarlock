@@ -521,6 +521,22 @@ to cash (a tap pays zero), so the mark reward gets faster. Same 1/x rule,
 same +35%/level ratio, re-anchored at lv3 = 15 s (15 x 1.35 = 20.25 -> 20,
 x 1.35^2 = 27.3 -> 27). Revert: [36,27,20] (the 24.2 anchor).
 
+## Round 24.15: charged ball rendered + the earned dive (2026-08-23, Remi's calls)
+
+**Anger visual bug**: the charged ball's +40% radius existed only in the sim
+(hitbox real, never drawn: the snapshot shipped no fireball radius and the
+client redrew base × terra). Now radius + charge fraction ride the wire and
+a charged ball gets a gold corona + hitbox-edge ring scaling with charge.
+No numbers changed.
+
+**The earned dive**: 24.5's blanket vampire/Hat close-dive is gone. A bot
+rolls the dive only when its feast on the current target pays >=
+`BOT_TARGETING.DIVE_MIN_HEAL` (10) hp = marks on target × markHeal × its
+live low-hp multiplier. Hat-only builds never dive. UNMEASURED by choice
+(the change targets the human experience; the 24.5 dive itself measured
+about -100 elo on vampire rows, so Hard tables should read neutral-to-up).
+Lever: `DIVE_MIN_HEAL` (higher = rarer dives).
+
 ## Open questions
 
 *These need Remi, not more games. Ordered by how much rides on them.*

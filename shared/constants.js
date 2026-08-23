@@ -929,15 +929,17 @@ export const BOT_TARGETING = {
   // Gated on BOTS[kind].difficulty >= Hard in pickPrey; Normal shares the
   // brain but not the kind, so it is untouched by construction.
   HUNT_MARK: 40,
-  // Round 24.5 (Remi, second cut): a build that WANTS melee range (vampire's
-  // feast, the Hat's burn) DIVES to the old wounded-dive ring CLOSE_SHARE of
-  // the time, re-rolled every CLOSE_REROLL s. The first cut used the old 8.5
-  // prowl ring and measured ZERO effect (8.5 never reached the 7-radius
-  // auras); the dive is what feeds them, so payload builds get the dive back
-  // half-time while everyone else keeps 24.4's no-dive rule.
+  // Round 24.5 (Remi, second cut): a melee-payload build DIVES to CLOSE_RING
+  // CLOSE_SHARE of the time, re-rolled every CLOSE_REROLL s (8.5-ring cut
+  // measured zero; the dive feeds the 7-radius auras).
+  // Round 24.15 (Remi, after game night: the blanket dive is too oppressive
+  // vs humans): the dive is EARNED, never free: only a VAMPIRE whose feast on
+  // this target would heal >= DIVE_MIN_HEAL hp (marks on target × markHeal ×
+  // its live low-hp multiplier) may roll it. Hat-only builds never dive now.
   CLOSE_SHARE: 0.5,
   CLOSE_RING: 1.5,
   CLOSE_REROLL: 5,
+  DIVE_MIN_HEAL: 10,
   // Round 24.9 (midas coins): a Hard+ owner detours to collect its own coin
   // when it lies within this many units; the walk itself is the counterplay.
   COIN_SEEK: 30,

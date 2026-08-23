@@ -1,13 +1,13 @@
 # AGENTS.md (handoff for the next session)
 
-*Last updated 2026-08-19, rounds 24.13 + 24.14: anger markEvery buffed to
-[27,20,15] (lv3 re-anchored 15 s, same 1/x ratio), and the refresh-lag hunt:
-echo keyframes now stretch their cadence to a byte budget instead of growing
-unbounded on the ordered channel, and RTC guests self-report playout stats
-into the host journal (`docs/history/2026-08-19-refresh-lag-investigation.md`).
-24.12 (held charge, echo [5,4,3]) holds. Older rounds: REMI_NOTES' archive
-pointers. Read this first, then REMI_NOTES.md (latest round only). That is
-the whole entry set.*
+*Last updated 2026-08-23, round 24.15: the charged anger ball's +40% size
+NEVER rendered (sim-only; fixed: radius+`ac` ride the wire, gold corona look),
+and the vampire bot dive is EARNED (feast must pay `DIVE_MIN_HEAL` 10 hp;
+Hat-only never dives). 24.13 (anger [27,20,15]) and 24.14 (budgeted echo
+keyframes + guest `lagr` journal,
+`docs/history/2026-08-19-refresh-lag-investigation.md`) hold. Older rounds:
+REMI_NOTES' archive pointers. Read this first, then REMI_NOTES.md (latest
+round only). That is the whole entry set.*
 
 ## ⚠ CONTEXT POLICY (Remi, 2026-08-08; non-negotiable)
 
@@ -87,6 +87,10 @@ build step, Node ESM, only dep is `ws`.
   ~190 seats/row, i.e. games ≈ rows × 47.5 (54 rows → 2565). Bots can't price reactive skill: **flag bot
   artifacts, never number-buff around them**. His feel report outranks every
   table.
+- **No upgrade may make you play worse for a while (Remi, 2026-08-23).**
+  A purchase must never carry a malus or a learning tax that lowers output
+  before it pays (the old midas malus is the banned pattern; the anger
+  charge passes because cooldown-at-press makes holding throughput-free).
 - **The 1/x ruling (Remi, 2026-08-14): levels that scale a cooldown-gated
   effect are computed in FREQUENCY space.** What a player feels is the RATE
   (1/CD), so "+p% per level" means `CD_next = CD / (1 + p)`, rounded to the
@@ -344,10 +348,13 @@ build step, Node ESM, only dep is `ws`.
   Normal 18** (was 5/13). Ladder h2h after: 100 / **82** / 100 (the
   Hard-Normal gap WIDENED: Normal's loose aim lands little from 18 units),
   ⚠ awaiting Remi's feel verdict. Extreme/Faker boltDodge = 1 (24.4).
-  24.5: a vampire/Hat build DIVES to `CLOSE_RING` (1.5) `CLOSE_SHARE` (0.5)
-  of the time, re-rolled every `CLOSE_REROLL` (5) s. ⚠ Both cuts measured:
-  ring 8.5 = zero effect, the dive = about -100 elo on those rows (a bot
-  cannot time a dive; treat D4/D12 as design floors, per Remi). Targeting is a SOFTMAX draw
+  24.5's vampire/Hat blanket dive was re-gated in 24.15 (Remi: too
+  oppressive vs humans): only a VAMPIRE whose feast on its target already
+  pays `DIVE_MIN_HEAL` (10) hp (marks × markHeal × live low-hp mult) may
+  roll `CLOSE_SHARE` (0.5) / `CLOSE_REROLL` (5 s) to `CLOSE_RING` (1.5);
+  Hat-only builds never dive. ⚠ 24.5 measurements: ring 8.5 = zero effect,
+  the blanket dive = about -100 elo on those rows (a bot cannot time a
+  dive; D4/D12 were design floors, now earned-only). Targeting is a SOFTMAX draw
   (`BOT_TARGETING`, TEMPERATURE 6); sky-bolt dodge is a committed per-bolt
   roll (`boltDodge`; Remi set Hard's 50%); bots pressure the kill leader
   (`LEADER_BIAS 2.5`), and since 24.1 **Hard and above hunt their anger/midas

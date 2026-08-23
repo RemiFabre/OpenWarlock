@@ -3503,6 +3503,11 @@ export function snapshot(state, viewerId = null) {
       ...(p.elements ? { elements: p.elements } : {}),
       // genki flies with the size and stage its charge earned (issue #12)
       ...(p.type === 'genki' ? { radius: round2(p.radius), stage: p.stage || 0 } : {}),
+      // 24.15: a CHARGED anger ball ships its grown radius and charge fraction;
+      // without this the +40% only existed in the hitbox (Remi never saw it).
+      // Uncharged balls ship nothing, so the cost is a few bytes per held cast.
+      ...(p.type === 'fireball' && p.angerCharge != null
+        ? { radius: round2(p.radius), ac: round2(p.angerCharge) } : {}),
     })),
     // campaign HUD state, co-op only
     ...(coop && state.coop ? {
@@ -4459,8 +4464,18 @@ function stepBerserker(state, pl, dt) {
     // measured zero: 8.5 never reached the 7-radius auras. Everyone else
     // keeps 24.4's no-dive rule.
     let ring = 8.5;
-    const wantsClose = (pl.elements && pl.elements.vampire > 0) ||
-      (pl.items && pl.items.brazier > 0);
+    // 24.15 (Remi): the dive must be EARNED. Only a vampire whose feast on
+    // THIS target already pays >= DIVE_MIN_HEAL hp (the real feast math:
+    // marks × markHeal × live low-hp multiplier) may roll the close share;
+    // a markless vampire and every Hat-only build prowl like anyone else.
+    let wantsClose = false;
+    const vlv = pl.elements && pl.elements.vampire;
+    if (vlv > 0) {
+      const vf = ELEMENTS.vampire.fx;
+      const mult = 1 + (vf.lowHpMax - 1) * (1 - clamp(pl.hp / pl.maxHp, 0, 1));
+      wantsClose = stackCount(target, 'vampire', pl.id) * efxV(vf.markHeal, vlv) * mult
+        >= BOT_TARGETING.DIVE_MIN_HEAL;
+    }
     if (wantsClose && !(state.time < pl._closeUntil)) {
       pl._closeIn = rng(state) < BOT_TARGETING.CLOSE_SHARE;
       pl._closeUntil = state.time + BOT_TARGETING.CLOSE_REROLL;

@@ -1845,6 +1845,12 @@ describe('elemental mode', () => {
     expect(pr).toBeTruthy();
     // the ball GREW by the tier's multiplier (no terra: base radius x mult)
     expect(pr.radius).toBeCloseTo(SPELLS.fireball.radius * cm.radiusMult[tier], 5);
+    // ...and the growth RIDES THE WIRE (24.15): clients draw pr.radius and
+    // mark the ball as charged via `ac`; without these the +40% existed only
+    // in the hitbox and Remi never saw it
+    const wired = snapshot(state).projectiles.find(p => p.id === pr.id);
+    expect(wired.radius).toBeCloseTo(pr.radius, 2);
+    expect(wired.ac).toBeCloseTo(cm.bankFrac[tier], 2);
     run(state, 0.6);
     const h = state.events.find(e => e.t === 'hit' && e.id === 'p1');
     expect(h.bonus).toBeCloseTo(4 * f.markDmg * cm.bankFrac[tier], 5);
@@ -1891,6 +1897,7 @@ describe('elemental mode', () => {
       expect(state.events.some(e => e.t === 'chargeFire' && e.id === 'b0')).toBe(true);
     }
   });
+
 
   it('a hit on a NON-marked target grants nothing: no mark, no bonus, no event', () => {
     const state = hitWith('anger');
@@ -4754,19 +4761,26 @@ describe('difficulty tiers (BOTS is the data, sim.js is the machinery)', () => {
     expect(tryDebt('brawler')).toBe(false);    // Normal: no change, per Remi
   });
 
-  it('a melee-payload build (vampire/Hat) drops the standoff about half the time (24.5)', () => {
-    // Sample the prowl point over many re-roll windows: a vampire owner must
-    // sometimes prowl the close ring (below its standoff) and sometimes honour
-    // it; a build with neither payload must NEVER drop below the standoff.
-    const ringsSeen = (elements) => {
+  it('the dive is EARNED (24.15): only a vampire whose feast pays >= DIVE_MIN_HEAL rolls the close share', () => {
+    // Sample the prowl point over many re-roll windows. Round 24.15 (Remi:
+    // the 24.5 blanket dive was too oppressive vs humans): the close share is
+    // rolled ONLY when the feast math on this target already pays, marks ×
+    // markHeal × the bot's live low-hp multiplier >= DIVE_MIN_HEAL. Hat-only
+    // builds never dive at all now.
+    const vf = ELEMENTS.vampire.fx;
+    const enough = Math.ceil(BOT_TARGETING.DIVE_MIN_HEAL / vf.markHeal[0]);
+    const ringsSeen = ({ elements = null, items = null, marks = 0, hpFrac = 1 }) => {
       const state = tierBattle('berserker');
       const bot = state.players.b, h = state.players.h;
       if (elements) bot.elements = elements;
+      if (items) bot.items = items;
       let below = 0, at = 0;
       for (let i = 0; i < 40; i++) {
         state.time += BOT_TARGETING.CLOSE_REROLL + 0.5;   // a fresh window
         bot.x = 0; bot.y = 0; bot.vx = bot.vy = 0;
+        bot.hp = bot.maxHp * hpFrac;
         h.x = 4; h.y = 0; h.vx = h.vy = 0; h.hp = h.maxHp; h.moveTarget = null;
+        h.stacks = marks ? { vampire: { b: { n: marks, t: 0 } } } : undefined;
         bot._botT = 0; bot.cooldowns.fireball = 99;
         stepBot(state, 'b', DT);
         const d = Math.hypot(bot.moveTarget.x - h.x, bot.moveTarget.y - h.y);
@@ -4774,11 +4788,18 @@ describe('difficulty tiers (BOTS is the data, sim.js is the machinery)', () => {
       }
       return { below, at };
     };
-    const vamp = ringsSeen({ vampire: 1 });
-    expect(vamp.below).toBeGreaterThan(5);    // DIVES in a real share of windows
-    expect(vamp.at).toBeGreaterThan(5);       // ...and still backs off in others
-    const plain = ringsSeen(null);
-    expect(plain.below).toBe(0);              // no payload: the standoff always holds
+    // a pile worth the threshold: dives a real share of windows, backs off in others
+    const paid = ringsSeen({ elements: { vampire: 1 }, marks: enough });
+    expect(paid.below).toBeGreaterThan(5);
+    expect(paid.at).toBeGreaterThan(5);
+    // one mark short at full hp: the standoff always holds...
+    expect(ringsSeen({ elements: { vampire: 1 }, marks: enough - 1 }).below).toBe(0);
+    // ...but the SAME short pile qualifies once the vampire is wounded
+    expect(ringsSeen({ elements: { vampire: 1 }, marks: enough - 1, hpFrac: 0.3 }).below).toBeGreaterThan(5);
+    // markless vampire, Hat-only, and no payload at all: never below
+    expect(ringsSeen({ elements: { vampire: 1 } }).below).toBe(0);
+    expect(ringsSeen({ items: { brazier: 3 } }).below).toBe(0);
+    expect(ringsSeen({}).below).toBe(0);
   });
 
   it('standoff never backs a bot into the lava: no room = the point comes inside', () => {
