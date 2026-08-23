@@ -800,7 +800,8 @@ export const ELEMENTS = {
   // rhythms and every stat element. Physics stay on the hidden SPELLS entries.
   ricochet: { name: 'Ricochet', icon: '🎾', maxLevel: 3, costs: [10, 5, 5],
     desc: 'Your fireball bounces.',
-    long: 'Your fireball becomes the Ricochet: it bounces off the lava wall and the pillars (everything physical at level 3), lives 4/8/12 s after its first bounce, deals 35% less after bouncing, and each cast costs a flat 3.2 s. Every other element you own still rides the bouncing ball.',
+    // v21.6.2: the text described the pre-v14 clock; the rule is a BOUNCE BUDGET
+    long: 'Your fireball becomes the Ricochet: it bounces off the lava wall and the pillars (everything physical at level 3). It can bounce 2/3/5 times and the contact after that pops it; a hit after any bounce deals 35% less, and each cast costs a flat 3.2 s. Every other element you own still rides the bouncing ball.',
     fx: { ballTransform: true, cd: SPELLS.ricochet.cooldown } },
   umbra: { name: 'Dark Ball', icon: '🌑', maxLevel: 3, costs: [6, 6, 6],
     desc: 'Second hit blinds them.',
