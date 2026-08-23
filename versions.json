@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "serial": 67,
+  "serial": 68,
   "default": {
     "slug": "default",
     "name": "Default",
@@ -97,6 +97,16 @@
       "issueUrl": "https://github.com/RemiFabre/OpenWarlock/issues/14",
       "branch": "issue-14-hud-readability",
       "commit": "337c9b41b4b0614e215a1d5baef747141d7d54b7"
+    },
+    {
+      "slug": "warlock-classic",
+      "name": "Ju's Warlock Classic",
+      "author": "@Biousere",
+      "summary": "The look of the original Warlock 1.02 (Zymoran & Adynathos): a platform of square stone tiles over a pure lava sea, shrinking tile by tile with a jagged crumbling coastline, WC3 selection circles under the warlocks and segmented green health bars. Same OpenWarlock gameplay underneath.",
+      "issue": 15,
+      "issueUrl": "https://github.com/RemiFabre/OpenWarlock/issues/15",
+      "branch": "issue-15-warlock-classic",
+      "commit": "08e366a5e054e5cfdc103d62d65b32d5678c7941"
     }
   ]
 }
