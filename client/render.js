@@ -224,7 +224,10 @@ export function draw(view, vs, fx, myId, moveMark, now, bubbles = []) {
   ctx.fillRect(0, 0, w, h);
   try {
     const lv = currentLevel();
-    if (lv && lv.image) {
+    // Warlock Classic (issue #15): in-battle the world is a pure lava sea like
+    // the original map, so the level art only shows during the round-end
+    // reveal instead of glowing through the lava all game.
+    if (lv && lv.image && reveal > 0) {
       const img = lv.image;
       // "dezoomed" between cover and contain; expands to the full picture
       // (contain) during the round-end reveal
@@ -270,17 +273,44 @@ export function draw(view, vs, fx, myId, moveMark, now, bubbles = []) {
   ctx.fillStyle = rim;
   ctx.beginPath(); ctx.arc(view.cx, view.cy, R * 1.12, 0, Math.PI * 2); ctx.fill();
 
-  const rock = ctx.createRadialGradient(view.cx, view.cy, 0, view.cx, view.cy, R);
-  rock.addColorStop(0, '#3a322c');
-  rock.addColorStop(0.75, '#2c2521');
-  rock.addColorStop(1, '#1c1512');
-  ctx.fillStyle = rock;
-  ctx.beginPath(); ctx.arc(view.cx, view.cy, R, 0, Math.PI * 2); ctx.fill();
-
-  // faint concentric cracks
-  ctx.strokeStyle = 'rgba(0,0,0,0.18)';
-  for (let i = 1; i <= 3; i++) {
-    ctx.beginPath(); ctx.arc(view.cx, view.cy, R * i / 3.4, 0, Math.PI * 2); ctx.stroke();
+  // Warlock 1.02 tile field (issue #15, Ju): the original's platform is a
+  // dallage of square stone tiles with a JAGGED coastline: a tile exists iff
+  // its CENTER is inside the ring, and the shrink floods it TILE BY TILE.
+  // The full field is drawn once to a cache; per frame only the flooded
+  // tiles are cleared (the lava painted below shows through) and the ones
+  // the ring just passed play a short sink animation.
+  {
+    const Rw = fin(vs.arenaRadius) ? vs.arenaRadius : ARENA.START_RADIUS;
+    const key = `${R0}|${scale}|${w}x${h}|${view.cx}|${view.cy}`;
+    if (!TILE_CACHE || TILE_CACHE.key !== key) TILE_CACHE = makeTileField(view, R0, key);
+    const sc = TILE_CACHE.scratch.getContext('2d');
+    sc.clearRect(0, 0, w, h);
+    sc.drawImage(TILE_CACHE.canvas, 0, 0);
+    const band = 2.4;                    // crumbling-coast width, world units
+    const n = Math.ceil(R0 / TILE_SIZE);
+    for (let gy = -n; gy <= n; gy++) {
+      for (let gx = -n; gx <= n; gx++) {
+        const cxw = gx * TILE_SIZE, cyw = gy * TILE_SIZE;
+        const dist = Math.hypot(cxw, cyw);
+        if (dist <= Rw || dist > R0) continue;    // still stone, or never was
+        const sx2 = view.sx(cxw - TILE_SIZE / 2), sy2 = view.sy(cyw - TILE_SIZE / 2);
+        const ts2 = TILE_SIZE * scale;
+        sc.clearRect(sx2 - 0.5, sy2 - 0.5, ts2 + 1, ts2 + 1);
+        const k = (dist - Rw) / band;             // 0 = just flooded, 1 = gone
+        if (k < 1) {
+          const shrink = 1 - 0.45 * k, drop = k * 6;
+          const off = (ts2 - ts2 * shrink) / 2;
+          sc.globalAlpha = 1 - k;
+          sc.fillStyle = '#241d18';
+          sc.fillRect(sx2 + off, sy2 + off + drop, ts2 * shrink, ts2 * shrink);
+          sc.strokeStyle = `rgba(255, 130, 40, ${0.5 * (1 - k)})`;
+          sc.lineWidth = 1.5;
+          sc.strokeRect(sx2 + off, sy2 + off + drop, ts2 * shrink, ts2 * shrink);
+          sc.globalAlpha = 1;
+        }
+      }
+    }
+    ctx.drawImage(TILE_CACHE.scratch, 0, 0);
   }
 
   // Broken ground (24.1): meteor craters are open lava. Radius-TRUE (the burn
@@ -764,6 +794,16 @@ export function draw(view, vs, fx, myId, moveMark, now, bubbles = []) {
     ctx.fillStyle = 'rgba(0,0,0,0.35)';
     ctx.beginPath(); ctx.ellipse(x, y + r * 0.6, r * 1.05, r * 0.45, 0, 0, Math.PI * 2); ctx.fill();
 
+    // WC3 selection ellipse (issue #15): a flat ring at the feet like the
+    // original's unit circle — bright green for YOUR warlock, the player's
+    // own colour for everyone else, so identity survives the homage.
+    ctx.save();
+    ctx.strokeStyle = pl.id === myId ? '#39ff5a' : (pl.color || '#cfe8ff');
+    ctx.globalAlpha *= pl.id === myId ? 0.9 : 0.55;
+    ctx.lineWidth = pl.id === myId ? 2 : 1.4;
+    ctx.beginPath(); ctx.ellipse(x, y + r * 0.55, r * 1.35, r * 0.58, 0, 0, Math.PI * 2); ctx.stroke();
+    ctx.restore();
+
     // body, or, mid-Statue, a gold column in its place
     if (statue) {
       const sr = r * 1.15;
@@ -1054,12 +1094,19 @@ export function draw(view, vs, fx, myId, moveMark, now, bubbles = []) {
     ctx.textAlign = 'center';
     ctx.fillStyle = pl.id === myId ? '#ffffff' : '#d8cbb2';
     ctx.fillText(String(pl.name ?? ''), x, y - r - 16);
-    ctx.fillStyle = 'rgba(0,0,0,0.6)';
-    ctx.fillRect(x - bw / 2, y - r - 12, bw, 5);
+    ctx.fillStyle = 'rgba(0,0,0,0.75)';
+    ctx.fillRect(x - bw / 2 - 1, y - r - 13, bw + 2, 7);
     const rawFrac = (+pl.hp || 0) / (+pl.maxHp || PLAYER.MAX_HP);
     const frac = fin(rawFrac) ? Math.max(0, Math.min(1, rawFrac)) : 0;
-    ctx.fillStyle = frac > 0.5 ? '#7fb069' : frac > 0.25 ? '#f0b64a' : '#c0392b';
+    // WC3 bar (issue #15): saturated green -> yellow -> red, black ticks
+    // every 20 hp — the original's segmented unit health bar.
+    ctx.fillStyle = frac > 0.5 ? '#00cc25' : frac > 0.25 ? '#e6c800' : '#dd1500';
     ctx.fillRect(x - bw / 2, y - r - 12, bw * frac, 5);
+    const maxHp2 = (+pl.maxHp || PLAYER.MAX_HP);
+    ctx.fillStyle = 'rgba(0,0,0,0.65)';
+    for (let tick = 20; tick < maxHp2; tick += 20) {
+      ctx.fillRect(x - bw / 2 + bw * (tick / maxHp2), y - r - 12, 1, 5);
+    }
     // Blood Debt (issue #1): the stored gray health eats the TOP of the bar,
     // the slice you will lose if the debt comes due. Capped at current hp.
     const debtFrac = Math.min(Math.max(0, +pl.debtDamage || 0), Math.max(0, +pl.hp || 0)) /
@@ -1105,6 +1152,48 @@ export function draw(view, vs, fx, myId, moveMark, now, bubbles = []) {
 
   ctx.globalAlpha = 1;
   drawBanners(view, vs, players, myId);
+}
+
+// Warlock 1.02 tile field cache (issue #15). Rebuilt only when the arena
+// size, the zoom or the window changes; per-frame work is one blit plus the
+// flooded-tile clears in draw().
+const TILE_SIZE = 3.2;   // world units per tile
+let TILE_CACHE = null;
+function makeTileField(view, R0, key) {
+  const { w, h, scale } = view;
+  const canvas = document.createElement('canvas'); canvas.width = w; canvas.height = h;
+  const scratch = document.createElement('canvas'); scratch.width = w; scratch.height = h;
+  const g = canvas.getContext('2d');
+  const n = Math.ceil(R0 / TILE_SIZE);
+  const FACES = ['#3a322c', '#342c26', '#2f2823', '#3d342d'];
+  for (let gy = -n; gy <= n; gy++) {
+    for (let gx = -n; gx <= n; gx++) {
+      const cxw = gx * TILE_SIZE, cyw = gy * TILE_SIZE;
+      const dist = Math.hypot(cxw, cyw);
+      if (dist > R0) continue;
+      const hsh = Math.abs(Math.sin(gx * 127.1 + gy * 311.7));
+      const x = view.sx(cxw - TILE_SIZE / 2), y = view.sy(cyw - TILE_SIZE / 2);
+      const s = TILE_SIZE * scale;
+      g.fillStyle = '#0f0b08';                        // mortar between tiles
+      g.fillRect(x, y, s + 0.5, s + 0.5);
+      g.fillStyle = FACES[(hsh * FACES.length) | 0];
+      g.globalAlpha = 1 - 0.25 * Math.min(1, dist / R0);   // darker at the coast
+      g.fillRect(x + 1, y + 1, s - 2, s - 2);
+      g.globalAlpha = 1;
+      g.fillStyle = 'rgba(255,255,255,0.05)';         // bevel: lit top edge
+      g.fillRect(x + 1, y + 1, s - 2, 1.5);
+      g.fillStyle = 'rgba(0,0,0,0.28)';               // bevel: shaded bottom
+      g.fillRect(x + 1, y + s - 2.5, s - 2, 1.5);
+      if (hsh > 0.82) {                               // the occasional crack
+        g.strokeStyle = 'rgba(0,0,0,0.25)'; g.lineWidth = 1;
+        g.beginPath();
+        g.moveTo(x + s * 0.2, y + s * (0.3 + hsh % 0.4));
+        g.lineTo(x + s * 0.8, y + s * (0.6 - hsh % 0.3));
+        g.stroke();
+      }
+    }
+  }
+  return { canvas, scratch, key };
 }
 
 // The low-res layer: only the drifting lava-blob gradients (by far the most
