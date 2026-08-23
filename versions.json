@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "serial": 68,
+  "serial": 69,
   "default": {
     "slug": "default",
     "name": "Default",
@@ -102,11 +102,11 @@
       "slug": "warlock-classic",
       "name": "Ju's Warlock Classic",
       "author": "@Biousere",
-      "summary": "The look of the original Warlock 1.02 (Zymoran & Adynathos): a platform of square stone tiles over a pure lava sea, shrinking tile by tile with a jagged crumbling coastline, WC3 selection circles under the warlocks and segmented green health bars. Same OpenWarlock gameplay underneath.",
+      "summary": "The look and camera of the original Warlock 1.02 (Zymoran & Adynathos): a WC3-style tilted 3D view over a platform of stone tiles whose coast hangs cliff faces over the lava, shrinking tile by tile. Free camera: mouse at the screen edge or arrows to scroll, wheel to zoom, Space to snap back to your warlock. Same OpenWarlock gameplay underneath.",
       "issue": 15,
       "issueUrl": "https://github.com/RemiFabre/OpenWarlock/issues/15",
       "branch": "issue-15-warlock-classic",
-      "commit": "08e366a5e054e5cfdc103d62d65b32d5678c7941"
+      "commit": "d74fab71b9ca21df9c8fdc3b7ccd16a286e4d0fe"
     }
   ]
 }
