@@ -564,6 +564,7 @@ canvas.addEventListener('mousedown', (e) => {
 let lastDrag = 0;
 canvas.addEventListener('mousemove', (e) => {
   mouse.x = e.clientX; mouse.y = e.clientY;
+  mouse.movedAt = performance.now();   // issue #17: a live mouse owns the aim
   if ((e.buttons & 2) && performance.now() - lastDrag > 90) {
     lastDrag = performance.now();
     const w = toWorld(e.clientX, e.clientY);
@@ -590,7 +591,7 @@ window.addEventListener('keydown', (e) => {
   if (moveForKey(k)) { heldMoves.add(k); e.preventDefault(); return; }
   const spell = spellForKey(k);
   if (spell) {
-    const w = toWorld(mouse.x, mouse.y);
+    const w = aimPoint();   // issue #17: walk keys / last walk aim the cast
     heldKeys.add(k);
     send({ t: 'cast', key: spell, x: w.x, y: w.y });
   }
@@ -602,6 +603,32 @@ window.addEventListener('keydown', (e) => {
 // they stand. Diagonals compose; the mouse walk still works alongside.
 const heldMoves = new Set();
 let lastKeyWalk = 0, wasKeyWalking = false;
+let lastMoveDir = null;   // issue #17: standing still keeps the last walk aim
+// normalized direction of the currently held walk keys, or null
+function heldDir() {
+  let dx = 0, dy = 0;
+  for (const k of heldMoves) {
+    const d = moveForKey(k);
+    if (d) { dx += d[0]; dy += d[1]; }
+  }
+  const n = Math.hypot(dx, dy);
+  return n ? [dx / n, dy / n] : null;
+}
+// Keyboard aiming (issue #17): held walk keys aim the cast along the walk;
+// a mouse moved in the last 3 s aims at the cursor; a keyboard-only player
+// standing still keeps the last walk direction.
+function aimPoint() {
+  const dir = heldDir() ||
+    (performance.now() - (mouse.movedAt || 0) < 3000 ? null : lastMoveDir);
+  if (dir) {
+    const vs = interpolated(performance.now());
+    const me = vs && vs.me;
+    if (me && Number.isFinite(me.x) && Number.isFinite(me.y)) {
+      return { x: me.x + dir[0] * 30, y: me.y + dir[1] * 30 };
+    }
+  }
+  return toWorld(mouse.x, mouse.y);
+}
 function keyWalkTick(now, vs) {
   const me = vs && vs.me;
   if (!me || !Number.isFinite(me.x) || !Number.isFinite(me.y)) { heldMoves.clear(); wasKeyWalking = false; return; }
@@ -611,9 +638,10 @@ function keyWalkTick(now, vs) {
     if (d) { dx += d[0]; dy += d[1]; }
   }
   if (dx || dy) {
+    const n = Math.hypot(dx, dy);
+    lastMoveDir = [dx / n, dy / n];   // issue #17: the aim survives stopping
     if (now - lastKeyWalk < 90) return;
     lastKeyWalk = now;
-    const n = Math.hypot(dx, dy);
     send({ t: 'move', x: me.x + (dx / n) * 8, y: me.y + (dy / n) * 8 });
     wasKeyWalking = true;
   } else if (wasKeyWalking) {
@@ -632,7 +660,7 @@ window.addEventListener('keyup', (e) => {
   if (!heldKeys.delete(k)) return;
   const spell = spellForKey(k);
   if (!spell) return;
-  const w = toWorld(mouse.x, mouse.y);
+  const w = aimPoint();   // issue #17: charged releases follow the same aim
   send({ t: 'release', key: spell, x: w.x, y: w.y });
 });
 window.addEventListener('blur', () => {
