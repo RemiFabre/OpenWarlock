@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "serial": 69,
+  "serial": 70,
   "default": {
     "slug": "default",
     "name": "Default",
@@ -107,6 +107,16 @@
       "issueUrl": "https://github.com/RemiFabre/OpenWarlock/issues/15",
       "branch": "issue-15-warlock-classic",
       "commit": "d74fab71b9ca21df9c8fdc3b7ccd16a286e4d0fe"
+    },
+    {
+      "slug": "keys-dials",
+      "name": "Keys & Dials",
+      "author": "@fdastier-alt",
+      "summary": "Move your warlock with the keyboard: hold the arrow keys (rebindable in the Keys panel like any spell) and directions combine; release to stop; the mouse still works. Plus real volume dials: hover the sound buttons for Music and Effects sliders, 0-100%, remembered between sessions.",
+      "issue": 16,
+      "issueUrl": "https://github.com/RemiFabre/OpenWarlock/issues/16",
+      "branch": "issue-16-keyboard-move",
+      "commit": "aef0f6ee82ce14dc08afa49364460edef46aacc9"
     }
   ]
 }
