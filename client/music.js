@@ -86,7 +86,20 @@ export function setLevel(n, track = null) {
   apply();
 }
 
-function targetVolume() { return musicMuted ? 0 : VOLUME; }
+// volume dial (issue #16): a 0..1 factor on the base volume, remembered
+let musicVol = 1;
+try {
+  const v = parseFloat(localStorage.getItem('owMusicVol'));
+  if (Number.isFinite(v)) musicVol = Math.max(0, Math.min(1, v));
+} catch { /* storage unavailable */ }
+export function musicVolume() { return musicVol; }
+export function setMusicVolume(v) {
+  musicVol = Math.max(0, Math.min(1, +v || 0));
+  try { localStorage.setItem('owMusicVol', String(musicVol)); } catch { }
+  try { if (players) players[active].volume = targetVolume(); } catch { }
+}
+
+function targetVolume() { return musicMuted ? 0 : VOLUME * musicVol; }
 
 function apply() {
   try {

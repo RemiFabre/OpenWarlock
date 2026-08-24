@@ -11,8 +11,8 @@ import { rankTeams } from '../shared/sim.js';
 import { VERSION } from '../shared/version.js';
 import { makeView, draw } from './render.js';
 import { createChatter } from './chatter.js';
-import { initSfx, playSfx, isMuted, setMuted } from './sfx.js';
-import { initMusic, setLevel, setMusicMuted, isMusicMuted } from './music.js';
+import { initSfx, playSfx, isMuted, setMuted, sfxVolume, setSfxVolume } from './sfx.js';
+import { initMusic, setLevel, setMusicMuted, isMusicMuted, musicVolume, setMusicVolume } from './music.js';
 import {
   applyLevelMusic, updateCoopHud,
 } from './coop.js';
@@ -21,7 +21,7 @@ import { createGapTracker } from '../shared/snapwire.js';
 import * as analytics from './analytics.js';
 import { $, fin, ICONS, esc, setVisible, toast, fmtNum, statAt, avatarHtml } from './ui.js';
 import {
-  bindings, keyOf, keyLabel, spellForKey, isCapturing, closeKeysPanel, initKeys,
+  bindings, keyOf, keyLabel, spellForKey, moveForKey, isCapturing, closeKeysPanel, initKeys,
 } from './keys.js';
 import { initShop, buildShop, hideTip, setPreview, isPreview } from './shop.js';
 const { sendEvent, trackSnapshot, modeName, fetchStats } = analytics;
@@ -584,13 +584,45 @@ window.addEventListener('keydown', (e) => {
     return;
   }
   if (document.activeElement && document.activeElement.tagName === 'INPUT') return;
-  const spell = spellForKey(e.key.toLowerCase());
+  const k = e.key.toLowerCase();
+  // keyboard movement (issue #16): a held movement key walks the warlock;
+  // resolved through the binding table so rebinds apply immediately
+  if (moveForKey(k)) { heldMoves.add(k); e.preventDefault(); return; }
+  const spell = spellForKey(k);
   if (spell) {
     const w = toWorld(mouse.x, mouse.y);
-    heldKeys.add(e.key.toLowerCase());
+    heldKeys.add(k);
     send({ t: 'cast', key: spell, x: w.x, y: w.y });
   }
 });
+
+// ---- keyboard movement (issue #16) ----
+// While movement keys are held, a walk target a few units ahead is refreshed
+// on the right-click cadence; releasing the last key parks the warlock where
+// they stand. Diagonals compose; the mouse walk still works alongside.
+const heldMoves = new Set();
+let lastKeyWalk = 0, wasKeyWalking = false;
+function keyWalkTick(now, vs) {
+  const me = vs && vs.me;
+  if (!me || !Number.isFinite(me.x) || !Number.isFinite(me.y)) { heldMoves.clear(); wasKeyWalking = false; return; }
+  let dx = 0, dy = 0;
+  for (const k of heldMoves) {
+    const d = moveForKey(k);
+    if (d) { dx += d[0]; dy += d[1]; }
+  }
+  if (dx || dy) {
+    if (now - lastKeyWalk < 90) return;
+    lastKeyWalk = now;
+    const n = Math.hypot(dx, dy);
+    send({ t: 'move', x: me.x + (dx / n) * 8, y: me.y + (dy / n) * 8 });
+    wasKeyWalking = true;
+  } else if (wasKeyWalking) {
+    wasKeyWalking = false;
+    send({ t: 'move', x: me.x, y: me.y });   // let go = stop
+  }
+}
+window.addEventListener('keyup', (e) => { heldMoves.delete(e.key.toLowerCase()); });
+window.addEventListener('blur', () => heldMoves.clear());
 
 // Hold-to-charge (24.12, anger): every spell key sends a release on key-up.
 // The server ignores it unless that key was actually holding a charge, so
@@ -949,6 +981,27 @@ const listedBots = () => Object.entries(BOTS)
     paint();
   });
   paint();
+}
+
+// volume dials (issue #16): hovering the sound buttons opens two sliders,
+// music and effects, each 0-100% and remembered; the buttons stay quick mutes
+{
+  const panel = $('audioPanel'), mv = $('musicVol'), sv = $('sfxVol');
+  mv.value = Math.round(musicVolume() * 100);
+  sv.value = Math.round(sfxVolume() * 100);
+  mv.addEventListener('input', () => { initMusic(); setMusicVolume(mv.value / 100); });
+  sv.addEventListener('input', () => {
+    initSfx();
+    setSfxVolume(sv.value / 100);
+    playSfx('catch');   // audible feedback at the new level
+  });
+  let hideT = null;
+  const show = () => { clearTimeout(hideT); panel.classList.remove('hidden'); };
+  const hide = () => { hideT = setTimeout(() => panel.classList.add('hidden'), 600); };
+  for (const el of [panel, $('muteBtn'), $('musicBtn')]) {
+    el.addEventListener('mouseenter', show);
+    el.addEventListener('mouseleave', hide);
+  }
 }
 
 
@@ -1548,6 +1601,7 @@ function frame(now) {
   window.__hb = (window.__hb || 0) + 1; // heartbeat, used by tests
   try {
     const vs = interpolated(now);
+    keyWalkTick(now, vs);   // issue #16: held-key movement
     const prevPlayers = chatterPlayers;
     chatterPlayers = (vs && Array.isArray(vs.players)) ? vs.players : [];
     if (vs && (vs.phase !== 'battle' || vs.chat === false)) chatter.clear();

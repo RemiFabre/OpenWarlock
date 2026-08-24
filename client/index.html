@@ -303,6 +303,18 @@
   #muteBtn { right: 12px; }
   #musicBtn { right: 52px; }
   #musicBtn.off { color: var(--ash); opacity: .5; }
+  /* volume dials (issue #16): a small popover above the two sound buttons */
+  #audioPanel {
+    position: fixed; right: 12px; bottom: 52px; z-index: 60;
+    display: flex; flex-direction: column; gap: 8px;
+    background: rgba(20, 16, 14, .95); border: 1px solid #3a2c22;
+    padding: 10px 12px;
+  }
+  #audioPanel label {
+    display: flex; align-items: center; gap: 8px;
+    font-size: 14px; color: var(--parchment);
+  }
+  #audioPanel input[type=range] { width: 130px; accent-color: var(--ember); }
 
   /* round 20 (Remi): MINIMAL cards (icon + name + cost), one flex ROW per
      category so a whole shelf reads as one line; everything else is on hover */
@@ -921,6 +933,10 @@
 
 <button id="musicBtn" type="button" title="Music on/off">♫</button>
 <button id="muteBtn" type="button" title="Sound on/off">🔊</button>
+<div id="audioPanel" class="hidden">
+  <label title="Music volume">♫ <input id="musicVol" type="range" min="0" max="100" step="1"></label>
+  <label title="Effects volume">💥 <input id="sfxVol" type="range" min="0" max="100" step="1"></label>
+</div>
 
 <!-- toast sits OUTSIDE #hud: fixed-position #hud is its own stacking context
      (Chrome), which trapped the toast underneath the shop/lobby overlays -->

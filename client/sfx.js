@@ -12,12 +12,25 @@ const MASTER_GAIN = 0.3;
 let muted = false;
 try { muted = localStorage.getItem('owMuted') === '1'; } catch { /* storage unavailable */ }
 
+// volume dial (issue #16): a 0..1 factor on the master gain, remembered
+let sfxVol = 1;
+try {
+  const v = parseFloat(localStorage.getItem('owSfxVol'));
+  if (Number.isFinite(v)) sfxVol = Math.max(0, Math.min(1, v));
+} catch { /* storage unavailable */ }
+export function sfxVolume() { return sfxVol; }
+export function setSfxVolume(v) {
+  sfxVol = Math.max(0, Math.min(1, +v || 0));
+  try { localStorage.setItem('owSfxVol', String(sfxVol)); } catch { }
+  try { if (master) master.gain.value = muted ? 0 : MASTER_GAIN * sfxVol; } catch { }
+}
+
 export function isMuted() { return muted; }
 
 export function setMuted(m) {
   muted = !!m;
   try { localStorage.setItem('owMuted', muted ? '1' : '0'); } catch { }
-  try { if (master) master.gain.value = muted ? 0 : MASTER_GAIN; } catch { }
+  try { if (master) master.gain.value = muted ? 0 : MASTER_GAIN * sfxVol; } catch { }
 }
 
 // Create the AudioContext. Call from a user gesture (browsers block earlier);
@@ -32,7 +45,7 @@ export function initSfx() {
     if (!AC) return;
     ctx = new AC();
     master = ctx.createGain();
-    master.gain.value = muted ? 0 : MASTER_GAIN;
+    master.gain.value = muted ? 0 : MASTER_GAIN * sfxVol;
     master.connect(ctx.destination);
     if (ctx.state === 'suspended') ctx.resume().catch(() => { });
   } catch { ctx = null; master = null; }

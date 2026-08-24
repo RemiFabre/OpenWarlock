@@ -29,6 +29,22 @@ const KEY_PRESETS = {
             statue: 'q', decoy: 'w', firewalk: 'h', debt: 'y', genki: 'k' },
 };
 
+// Keyboard movement (issue #16): four MOVE actions live in the same binding
+// table as the spells, so saving, collision resolution, the panel and the
+// swap toast all work on them for free. Arrow keys are the default on every
+// layout; spellForKey() never returns them (they are not castable).
+const MOVE_ACTIONS = {
+  moveUp: { name: 'Walk up', icon: '⬆️', dir: [0, -1], key: 'arrowup' },
+  moveDown: { name: 'Walk down', icon: '⬇️', dir: [0, 1], key: 'arrowdown' },
+  moveLeft: { name: 'Walk left', icon: '⬅️', dir: [-1, 0], key: 'arrowleft' },
+  moveRight: { name: 'Walk right', icon: '➡️', dir: [1, 0], key: 'arrowright' },
+};
+for (const [act, meta] of Object.entries(MOVE_ACTIONS)) {
+  KEY_PRESETS.qwerty[act] = meta.key;
+  KEY_PRESETS.azerty[act] = meta.key;
+}
+const nameOf = (a) => SPELLS[a] ? SPELLS[a].name : MOVE_ACTIONS[a].name;
+
 // ⚠ Round 21.7 SCAR (Remi, live): two spells on one key is a SILENT dead
 // spell. He plays AZERTY, so his saved bindings had fireball on `a` and
 // lightning on `z`; Statue and Decoy shipped later with the QWERTY defaults
@@ -63,7 +79,19 @@ function saveKeys() { try { localStorage.setItem('owKeys', JSON.stringify(keyBin
 export const bindings = () => keyBindings;
 export const keyOf = (spell) => keyBindings[spell];
 export function spellForKey(k) {
-  for (const [spell, key] of Object.entries(keyBindings)) if (key === k) return spell;
+  for (const [spell, key] of Object.entries(keyBindings))
+    if (key === k && !MOVE_ACTIONS[spell]) return spell;
+  return null;
+}
+// the movement direction bound to this key, or null (issue #16)
+export function moveForKey(k) {
+  for (const [act, key] of Object.entries(keyBindings))
+    if (key === k && MOVE_ACTIONS[act]) return MOVE_ACTIONS[act].dir;
+  return null;
+}
+// collision owner INCLUDING move actions, for the rebind swap below
+function ownerOfKey(k) {
+  for (const [a, key] of Object.entries(keyBindings)) if (key === k) return a;
   return null;
 }
 
@@ -84,10 +112,12 @@ let onRefresh = () => {};
 export function initKeys({ onRefresh: cb } = {}) {
   if (cb) onRefresh = cb;
   const list = $('keyList');
-  for (const [spell, spec] of Object.entries(SPELLS)) {
+  const rows = [...Object.entries(SPELLS),
+    ...Object.entries(MOVE_ACTIONS)];   // movement is rebindable too (#16)
+  for (const [spell, spec] of rows) {
     const row = document.createElement('div');
     row.className = 'krow';
-    row.innerHTML = `<span class="icon">${ICONS[spell]}</span><span class="kname">${spec.name}</span>`;
+    row.innerHTML = `<span class="icon">${ICONS[spell] || spec.icon}</span><span class="kname">${spec.name}</span>`;
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'keybtn';
@@ -149,13 +179,13 @@ export function closeKeysPanel() { cancelCapture(); $('keysPanel').classList.add
 const MODIFIER_KEYS = ['Shift', 'Control', 'Alt', 'Meta', 'CapsLock'];
 function bindKey(spell, k) {
   if (!spell || !k || keyBindings[spell] === k) return;
-  const other = spellForKey(k);
+  const other = ownerOfKey(k);   // move actions defend their keys too (#16)
   const old = keyBindings[spell];
   keyBindings[spell] = k;
   if (other && other !== spell) {
     keyBindings[other] = old;
-    toast(`Swapped: ${SPELLS[spell].name} is now ${keyLabel(k)}, ` +
-      `${SPELLS[other].name} is now ${keyLabel(old)}`);
+    toast(`Swapped: ${nameOf(spell)} is now ${keyLabel(k)}, ` +
+      `${nameOf(other)} is now ${keyLabel(old)}`);
   }
   saveKeys();
   refreshKeyUi();
