@@ -18,40 +18,37 @@ boundaries should not slow down normal game changes.
 
 ## Issue-agent runbook
 
-Process one issue at a time, then repeat from step 2 indefinitely; aim to ship
-several versions per session without carrying unnecessary context forward. When
-the queue is empty, wait 60 seconds and check again instead of stopping.
+Process one issue at a time, then repeat from step 2 until the queue is empty;
+aim to ship several versions per session without carrying unnecessary context
+forward. When the queue is empty, report and STOP: an idle session that wakes
+cold is the expensive part, and the machine keeps watching for you.
 
-**Arm a queue WATCHDOG before selecting any issue, and keep it alive for the
-whole session.** The agent starting its own watchdog each session IS the
-accepted design (Remi, 2026-08-13): no cron job or external supervisor. It is a persistent background process, separate from the issue
-loop: every 60 s it polls for untreated issues, new issue comments (the
+**The queue is watched by a launchd timer, not by the session (Remi,
+2026-09-20; this replaces the 2026-08-13 session-owned watchdog, which died
+silently for days).** Job `com.remifabre.openwarlock.issue-check` runs
+`~/.openwarlock-agent/issue-check.sh` every 30 min: one poll, then exit, no
+tokens. It watches untreated issues, new comments by anyone but the owner (the
 repo-wide feed, so delivered and even closed issues are covered), AND body
-edits of open issues (hash each body and fire on change — some authors iterate
-by editing their issue, which produces no comment). It remembers what it
-already reported (so it never re-fires on the same thing), and NEVER
-exits — not on a hit, not while an issue is being worked.
+edits of open issues (hashed: some authors iterate by editing their issue,
+which produces no comment). On activity it queues one spoken note for Remi,
+who then starts a fresh agent; it never starts one itself.
+`~/.openwarlock-agent/status.sh` is the status light in a terminal window: it
+turns red by itself when the last good poll is over 2 h old. Do NOT arm a
+watchdog of your own. Between issues, re-run the step 2 query and
+`tail ~/.openwarlock-agent/watchdog.log` to catch arrivals during work.
 
-Three properties the watchdog must keep (each one cost a real miss):
+Three properties the watcher must keep (each one cost a real miss):
 
 - **Overlapping window, never an advancing cursor.** Query comments with a
-  `since` that looks BACK a fixed span (15 min) and dedupe by comment id.
-  Advancing `since` to "now" each round drops every comment made during a
-  failed poll, silently and permanently.
-- **Failure must be audible.** A poll that cannot reach GitHub (expired token,
-  network down) has to announce itself once per outage streak. Silence is
-  otherwise indistinguishable from a quiet queue.
-- **Dedupe state outlives the session** (a stable path, not the session's own
-  scratch dir), so a re-armed watchdog does not re-report old chatter. Keep the
-  UNTREATED marks per-watchdog though: a new session must still be told about
-  an issue that is already waiting. Also seed your OWN comment ids into it
-  after posting (`gh issue comment` prints `#issuecomment-ID`), or the agent
-  wakes itself for its own words.
-
-A watcher that exits on its first hit leaves the queue blind during
-implementation and depends on a re-arm step a busy or crashed session can
-forget; the never-exit design has no such gap. New arrivals during work are
-noted and taken in order after the current issue is delivered.
+  `since` that looks BACK from the last SUCCESSFUL poll (minus 15 min) and
+  dedupe by comment id. Advancing `since` to "now" each round drops every
+  comment made during a failed poll, silently and permanently.
+- **Failure must be audible.** A watcher that cannot reach GitHub (expired
+  token, network down) warns Remi once per outage (after 6 h) and the status
+  light shows it. Silence is otherwise indistinguishable from a quiet queue.
+- **Dedupe state lives at a stable path** (`~/.openwarlock-agent/`), so nothing
+  old is re-reported. Comments by the owner account never ding (the agent
+  posts as the owner), so an agent's own words cannot wake anyone.
 
 ### 1. Start in the dedicated clone
 

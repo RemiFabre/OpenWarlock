@@ -2,4 +2,4 @@
 // rN = repo commit count. Shown in the client corner, in /health and in the
 // welcome handshake, so a stale tab, a stale Pages CDN copy or a mixed
 // client/server pair announces itself instead of being a mystery.
-export const VERSION = 'r485 · 2026-08-24 19:47 UTC';
+export const VERSION = 'r486 · 2026-09-20 13:06 UTC';
