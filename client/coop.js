@@ -100,28 +100,28 @@ export function updateCoopHud(s) {
     if (n.style.display !== 'none') { n.style.display = 'none'; n.innerHTML = ''; lastHtml = ''; }
     return;
   }
-  const title = `Level ${c.level}/${c.maxLevel} · ${esc(c.name)}`;
+  const title = `Level ${esc(c.level)}/${esc(c.maxLevel)} · ${esc(c.name)}`;
   let html;
   if (s.phase === 'countdown') {
     html = box(
       `<div style="font-size:19px;color:#f0c674;letter-spacing:.4px">${title}</div>` +
       `<div style="margin-top:6px;max-width:600px">${esc(c.brief)}</div>` +
       `<div style="margin-top:6px;opacity:.72;font-size:12px">${esc(c.roster)}</div>` +
-      (c.attempt > 1 ? `<div style="margin-top:4px;color:#e08a5a">Attempt ${c.attempt}</div>` : ''),
+      (c.attempt > 1 ? `<div style="margin-top:4px;color:#e08a5a">Attempt ${esc(c.attempt)}</div>` : ''),
       '#f0c674');
   } else if (s.phase === 'roundEnd') {
     const done = c.cleared
       ? (c.level >= c.maxLevel
         ? '<span style="color:#8fe08f">THE CAMPAIGN IS OVER. You are free.</span>'
-        : `<span style="color:#8fe08f">LEVEL CLEARED</span>: on to level ${c.level + 1}`)
-      : `<span style="color:#e05a5a">PARTY WIPED</span>: level ${c.level} again, ${Math.max(0, c.roundsLeft)} round(s) left`;
+        : `<span style="color:#8fe08f">LEVEL CLEARED</span>: on to level ${esc(c.level + 1)}`)
+      : `<span style="color:#e05a5a">PARTY WIPED</span>: level ${esc(c.level)} again, ${esc(Math.max(0, c.roundsLeft))} round(s) left`;
     html = box(`<div style="font-size:17px">${done}</div>`, c.cleared ? '#8fe08f' : '#e05a5a');
   } else {
-    const pend = c.pending ? ` · <span style="opacity:.75">+${c.pending} incoming</span>` : '';
+    const pend = c.pending ? ` · <span style="opacity:.75">+${esc(c.pending)} incoming</span>` : '';
     html = box(
       `<span style="color:#f0c674">${title}</span> &nbsp; ` +
-      `👹 ${c.waveAlive} left${pend} &nbsp;·&nbsp; 🛡️ ${c.partyAlive}/${c.partySize} standing` +
-      ` &nbsp;·&nbsp; <span style="opacity:.7">${Math.max(0, c.roundsLeft)} rounds left in the run</span>`);
+      `👹 ${esc(c.waveAlive)} left${pend} &nbsp;·&nbsp; 🛡️ ${esc(c.partyAlive)}/${esc(c.partySize)} standing` +
+      ` &nbsp;·&nbsp; <span style="opacity:.7">${esc(Math.max(0, c.roundsLeft))} rounds left in the run</span>`);
   }
   if (html !== lastHtml) { lastHtml = html; n.innerHTML = html; }
   n.style.display = '';

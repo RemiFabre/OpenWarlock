@@ -729,7 +729,7 @@ $('statsBtn').addEventListener('click', async () => {
     if (!t) { el.textContent = 'stats unreachable (relay asleep or offline)'; return; }
     const today = (s.days || {})[new Date().toISOString().slice(0, 10)] || {};
     const row = (label, all, day) =>
-      `<div>${label}: <b>${all || 0}</b>${day ? ` <span class="dim">(+${day} today)</span>` : ''}</div>`;
+      `<div>${label}: <b>${esc(all || 0)}</b>${day ? ` <span class="dim">(+${esc(day)} today)</span>` : ''}</div>`;
     el.innerHTML =
       row('page visits', t.visits, today.visits) +
       row('games started', t.games, today.games) +
@@ -1109,7 +1109,7 @@ function statsTable(fighters, specs, opts = {}) {
       ${th('Earned', 'gold earned all game, spent or not')}
       <th class="c-kit">Kit</th></tr></thead>`;
   const who = (p) =>
-    `<td class="who"><span class="dot" style="display:inline-block;background:${p.color}"></span>
+    `<td class="who"><span class="dot" style="display:inline-block;background:${esc(p.color)}"></span>
       ${avatarHtml(p.avatar)} ${esc(p.name)}${p.id === myId ? ' (you)' : ''}${pingBadge(p.id)}</td>`;
   const row = (p, i) => {
     const direct = fin(+p.dmgDealt) ? +p.dmgDealt : null;
@@ -1138,7 +1138,7 @@ function statsTable(fighters, specs, opts = {}) {
     return teamStandings(fighters).map(t => {
       const hdr = `<tr class="teamhdr"><td colspan="${span}">${teamNum(t.team)}
         · ${t.size === 1 ? 'solo' : `${t.size} warlocks`}
-        · <b>${t.kills}</b> / ${t.target} kills</td></tr>`;
+        · <b>${esc(t.kills)}</b> / ${esc(t.target)} kills</td></tr>`;
       return hdr + t.members.slice().sort(byRank).map(p => row(p, i++)).join('');
     }).join('');
   };
@@ -1221,7 +1221,7 @@ function updateUi(s) {
       for (const p of playerList) {
         const div = document.createElement('div');
         div.className = 'pl';
-        div.innerHTML = `<span class="dot" style="background:${p.color}"></span>
+        div.innerHTML = `<span class="dot" style="background:${esc(p.color)}"></span>
           <span class="who">${avatarHtml(p.avatar)} ${esc(p.name)}${p.spectator ? ' 👁' : ''}${p.bot ? ` 🤖 <span class="stars">${esc(botLabel(p.kind))}${p.build && BUILDS[p.build] ? ' · ' + esc(BUILDS[p.build].name.toLowerCase()) : ''}</span>` : ''}${p.id === myId ? ' (you)' : ''}${pingBadge(p.id)}</span>
           <span class="state ${p.ready ? 'ready' : ''}">${p.ready ? 'ready' : 'waiting'}</span>`;
         // Team number (round 21.3). You set your OWN, plus the bots', so one
@@ -1424,7 +1424,7 @@ function updateUi(s) {
       if (!teamsInPlay(fightersL) || p.team === prev) return '';
       const t = teamStandings(fightersL).find(x => x.team === p.team);
       return t ? `<div class="thdr">${teamNum(t.team)}
-        <span class="tgoal">${t.kills}/${t.target}</span></div>` : '';
+        <span class="tgoal">${esc(t.kills)}/${esc(t.target)}</span></div>` : '';
     };
     let prevTeam = null;
     const ordered = teamsInPlay(fightersL)
@@ -1436,15 +1436,15 @@ function updateUi(s) {
       // so far; the second is the one that tells you who is pulling ahead
       const rg = fin(+p.roundGold) ? +p.roundGold : null;
       return band + `<div class="r ${p.id === myId ? 'me' : ''} ${p.alive || s.phase !== 'battle' ? '' : 'dead'}">
-        <span class="dot" style="background:${p.color}"></span>
+        <span class="dot" style="background:${esc(p.color)}"></span>
         <span class="who">${p.id === leadId ? '👑 ' : ''}${avatarHtml(p.avatar)} ${esc(p.name)}${pingBadge(p.id)}</span>
-        <span class="score num">${p.kills || 0}</span>
-        <span class="gold num">${p.gold || 0}g</span>
+        <span class="score num">${esc(p.kills || 0)}</span>
+        <span class="gold num">${esc(p.gold || 0)}g</span>
         <span class="rgold num ${rg ? '' : 'zero'}">${rg == null ? '' : `+${rg}`}</span>
       </div>`;
     }).concat(specs.map(p =>
       `<div class="r spec ${p.id === myId ? 'me' : ''}">
-        <span class="dot" style="background:${p.color}"></span>
+        <span class="dot" style="background:${esc(p.color)}"></span>
         <span class="who">${avatarHtml(p.avatar)} ${esc(p.name)}${pingBadge(p.id)}</span>
         <span class="score num">👁</span>
         <span class="gold num"></span><span class="rgold num"></span>
