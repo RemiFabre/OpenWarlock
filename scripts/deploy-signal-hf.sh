@@ -48,7 +48,7 @@ cat > "$WORK/space/package.json" <<'EOF'
 EOF
 
 cat > "$WORK/space/Dockerfile" <<'EOF'
-FROM node:22-slim
+FROM node:22.23.4-slim
 WORKDIR /app
 COPY package.json signal.js ./
 RUN npm install --omit=dev
