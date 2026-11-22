@@ -1,12 +1,14 @@
 ---
 name: Game idea
-about: Ask the AI agent to create an experimental version
+about: Ask the AI agent to create an experimental version (the agent is PAUSED for now, see the pinned issue #10)
 title: ''
 labels: enhancement, ai:queued
 assignees: ''
 ---
 
 <!--
+PAUSED FOR NOW (November 2026): the AI agent is not running, so nothing will be built from this issue for a while. We want to bring it back at some point, but we don't know when yet. You can still write your idea down; it will wait here.
+
 This template is in English, but you can use your own language and it should work.
 Iterating on a version you already got? Write the follow-up in your original issue instead, no new issue needed.
 Be as descriptive as possible. If you are vague, the AI agent will fill the gaps; sometimes that works well, sometimes it does not.

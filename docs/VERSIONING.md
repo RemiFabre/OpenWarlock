@@ -18,6 +18,9 @@ boundaries should not slow down normal game changes.
 
 ## Issue-agent runbook
 
+> **⏸ PAUSED since 2026-11-22 (Remi).** No agent works the queue until he says
+> so. The runbook is kept as is for the day it resumes.
+
 Process one issue at a time, then repeat from step 2 until the queue is empty;
 aim to ship several versions per session without carrying unnecessary context
 forward. When the queue is empty, report and STOP: an idle session that wakes

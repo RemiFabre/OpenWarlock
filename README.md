@@ -23,6 +23,11 @@ or [propose your own](https://github.com/RemiFabre/OpenWarlock/issues/new?templa
 An AI coding agent turns accepted requests into separate playable versions,
 credited to their authors, without changing the default game.
 
+**⏸ Paused for now (November 2026):** the agent is not running. We want to
+bring it back at some point, but we don't know when yet. Every version
+already made stays playable. Details in
+[the pinned issue](https://github.com/RemiFabre/OpenWarlock/issues/10).
+
 An open-source, web-native remake of **Warlock**, the classic Warcraft III
 minigame: knock other warlocks into the lava with physics-driven spells, earn
 gold, buy upgrades between rounds, and be the last one standing as the arena
